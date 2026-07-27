@@ -14,6 +14,16 @@ npm start
 
 브라우저에서 `http://localhost:8080`을 엽니다.
 
+### Windows PowerShell
+
+PowerShell 실행 정책이 `npm.ps1`을 차단하는 환경에서는 실행 정책을 변경하지 않고 다음 명령을 사용하면 됩니다.
+
+```powershell
+npm.cmd start
+```
+
+서버는 Node.js만 사용하므로 Python이나 별도 패키지가 필요하지 않습니다. 종료할 때는 `Ctrl+C`를 누릅니다.
+
 ## 테스트
 
 ```bash
@@ -36,6 +46,7 @@ npm test
 - `style.css` — 승강기·진단 패널·반응형 화면
 - `game-core.js` — 테스트 가능한 상태 전이와 하중 계산
 - `game.js` — UI, 애니메이션, Web Audio 연출
+- `server.js` — Windows·Linux·macOS 공용 로컬 정적 서버
 - `tests/game-core.test.js` — 핵심 진행 및 불변조건 테스트
 
 ## 범위
