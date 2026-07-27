@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090c0c">
+  <title>무부하 — 54.2kg</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="noise" aria-hidden="true"></div>
+
+  <main id="game" class="game" aria-live="polite">
+    <section id="title-screen" class="title-screen">
+      <div class="work-order">
+        <p class="eyebrow">야간 긴급출동 · 작업번호 E-0427</p>
+        <h1>무부하</h1>
+        <p class="subtitle">빈 승강기가 승객의 호출을 받고 있다.</p>
+        <dl>
+          <div><dt>현장</dt><dd>해원아파트 1동</dd></div>
+          <div><dt>시각</dt><dd>01:47</dd></div>
+          <div><dt>증상</dt><dd>무인 카 호출 및 반복 운행</dd></div>
+          <div><dt>조치</dt><dd>하중 검출값 확인 / 무부하 기준 재설정</dd></div>
+        </dl>
+        <button id="start-btn" class="primary">작업 시작</button>
+        <p class="audio-note">소리를 켜고 플레이하는 것을 권장합니다.</p>
+      </div>
+    </section>
+
+    <section id="play-screen" class="play-screen hidden">
+      <header class="topbar">
+        <div>
+          <span class="brand">HAEWON · ELEVATOR 01</span>
+          <strong id="clock">01:47</strong>
+        </div>
+        <div class="status-strip">
+          <span id="mode-badge">정상 운전</span>
+          <span id="door-badge">폐문</span>
+          <button id="sound-btn" class="icon-button" aria-label="소리 켜기 또는 끄기">SOUND ON</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <section class="scene-panel" aria-label="승강기 내부와 승강장">
+          <div class="floor-indicator">
+            <span id="direction">―</span>
+            <b id="floor-display">6</b>
+          </div>
+
+          <div id="hallway" class="hallway">
+            <div class="hall-light light-one"></div>
+            <div class="hall-light light-two"></div>
+            <div class="hall-light light-three"></div>
+            <div class="hall-end">
+              <span id="hall-floor">6F</span>
+              <div class="exit-sign">비상구</div>
+            </div>
+          </div>
+
+          <div id="elevator" class="elevator">
+            <div class="cabin-ceiling"><i></i><i></i></div>
+            <div class="cabin-wall">
+              <div class="notice">정원 13명<br>정격하중 900kg</div>
+              <div id="weight-block" class="test-weight hidden" aria-label="20kg 점검 분동">20</div>
+              <div class="rail"></div>
+            </div>
+            <div id="doors" class="doors">
+              <div class="door left"></div>
+              <div class="door right"></div>
+            </div>
+            <div id="floor-settle" class="floor-settle"></div>
+          </div>
+
+          <div class="scene-controls">
+            <button id="door-btn">문 열기</button>
+            <button id="weight-btn">20kg 분동 올리기</button>
+            <button id="inspect-btn" disabled>접속부 점검</button>
+          </div>
+          <p id="scene-caption" class="scene-caption">카 내부를 확인하십시오. 화면상 승객은 없습니다.</p>
+        </section>
+
+        <aside class="service-panel">
+          <section class="diagnostic card">
+            <div class="card-title"><span>LOAD DIAGNOSTIC</span><i id="sensor-led"></i></div>
+            <div class="readout raw">
+              <span>센서 입력값</span>
+              <strong><b id="raw-weight">54.2</b><small>kg</small></strong>
+            </div>
+            <div class="readout">
+              <span>무부하 기준값</span>
+              <strong><b id="baseline-weight">0.0</b><small>kg</small></strong>
+            </div>
+            <div class="readout passenger">
+              <span>승객 하중값</span>
+              <strong><b id="passenger-weight">54.2</b><small>kg</small></strong>
+            </div>
+            <div class="signal-row"><span>센서 신호</span><b>정상</b></div>
+            <button id="calibrate-btn" class="danger" disabled>현재값을 무부하 기준으로 저장</button>
+          </section>
+
+          <section class="control card">
+            <div class="card-title"><span>운전 제어</span></div>
+            <div class="mode-switch">
+              <button id="normal-mode" class="selected">정상 운전</button>
+              <button id="inspection-mode">점검 운전</button>
+            </div>
+            <p class="section-label">카 호출</p>
+            <div id="floor-buttons" class="floor-buttons"></div>
+            <div class="call-status">
+              <span>승강장 호출</span>
+              <b id="hall-call">없음</b>
+            </div>
+          </section>
+
+          <section class="objective card">
+            <div class="card-title"><span>현재 작업</span></div>
+            <p id="objective-text">20kg 분동으로 하중 센서의 선형 반응을 확인하십시오.</p>
+            <div class="progress"><i id="progress-bar"></i></div>
+          </section>
+
+          <section class="log card">
+            <div class="card-title"><span>운행 기록</span></div>
+            <div id="log-list" class="log-list"></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section id="ending-screen" class="ending-screen hidden">
+      <div class="ending-copy">
+        <p class="eyebrow">06:03 · 정상 운행 복귀</p>
+        <h2>무부하</h2>
+        <div class="ending-readout">
+          <span>센서 입력값 <b>54.2kg</b></span>
+          <span>승객 하중값 <b>0.0kg</b></span>
+          <span>운행 상태 <b>정상</b></span>
+        </div>
+        <p id="ending-line">무인 호출은 더 이상 유지되지 않았다.</p>
+        <button id="restart-btn">처음부터</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status"></div>
+  </main>
+
+  <script src="game-core.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
