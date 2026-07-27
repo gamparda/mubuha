@@ -7,7 +7,8 @@
 별도 패키지 설치가 필요 없습니다.
 
 ```bash
-cd /home/gampa/mubuha-prototype
+git clone https://github.com/gamparda/mubuha.git
+cd mubuha
 npm start
 ```
 
