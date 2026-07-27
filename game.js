@@ -12,15 +12,20 @@
     doors: $('#doors'), hallway: $('#hallway'), elevator: $('#elevator'), floorSettle: $('#floor-settle'),
     weightBlock: $('#weight-block'), doorBtn: $('#door-btn'), weightBtn: $('#weight-btn'), inspectBtn: $('#inspect-btn'),
     caption: $('#scene-caption'), raw: $('#raw-weight'), baseline: $('#baseline-weight'), passenger: $('#passenger-weight'),
+    eventAlert: $('#event-alert'), eventLabel: $('#event-label'), eventDelta: $('#event-delta'), eventDetail: $('#event-detail'),
+    weightDelta: $('#weight-delta'), diagnostic: $('.diagnostic'), weightTrace: $('#weight-trace'), evidence: $('#evidence-list'),
     calibrate: $('#calibrate-btn'), normalMode: $('#normal-mode'), inspectionMode: $('#inspection-mode'),
     floorButtons: $('#floor-buttons'), hallCall: $('#hall-call'), objective: $('#objective-text'), progress: $('#progress-bar'),
-    log: $('#log-list'), toast: $('#toast'), endingLine: $('#ending-line')
+    isolate: $('#isolate-btn'), shutdown: $('#shutdown-btn'),
+    log: $('#log-list'), toast: $('#toast'), endingLine: $('#ending-line'), endingTitle: $('#ending-title'),
+    endingEyebrow: $('#ending-eyebrow'), endingRaw: $('#ending-raw'), endingPassenger: $('#ending-passenger'), endingStatus: $('#ending-status')
   };
 
   let audioCtx = null;
   let soundOn = true;
   let toastTimer = null;
   let simulatedMinutes = 0;
+  const weightHistory = [54.2];
 
   function ensureAudio() {
     if (!soundOn) return null;
@@ -74,16 +79,11 @@
   function formatWeight(value) { return Number(value).toFixed(1); }
 
   function objectiveState() {
-    const f = state.flags;
-    if (!f.testAdded) return ['문을 열고 20kg 분동을 올려 센서 반응을 확인하십시오.', 8];
-    if (state.testWeight) return ['측정값이 정확히 20kg 증가했습니다. 분동을 제거하십시오.', 16];
-    if (!f.firstAlight) return ['8층 카 호출에 응답하고 문을 여십시오.', 27];
-    if (!f.firstReboard) return ['54.2kg은 8층에 있습니다. 문을 닫았다가 다시 열어 호출에 응답하십시오.', 40];
-    if (!f.secondAlight) return ['카 호출 11층에 응답해 54.2kg이 내리는지 확인하십시오.', 52];
-    if (!f.inspected) return ['문을 닫고 점검 운전으로 전환한 뒤 접속부를 검사하십시오.', 66];
-    if (!f.finalBoard) return ['정상 운전으로 복귀한 뒤 11층 문을 열어 잔류 하중을 다시 확인하십시오.', 80];
-    if (!f.calibrated) return ['문을 닫고 현재 54.2kg을 무부하 기준으로 저장하십시오.', 92];
-    return ['작업 완료.', 100];
+    const found = state.evidenceCount();
+    const text = found < 2
+      ? '원인을 조사하거나 즉시 처리할 수 있습니다. 호출 기록, 분동, 점검 운전 중 원하는 방법을 선택하십시오.'
+      : '확보한 근거를 바탕으로 영점 보정, 층 호출 차단, 운행 중지 중 하나를 결정하십시오.';
+    return [text, 12 + found * 20];
   }
 
   function renderFloorButtons() {
@@ -94,7 +94,7 @@
       button.dataset.floor = floor;
       if (floor === state.floor) button.classList.add('current');
       if (floor === state.activeCarCall) button.classList.add('called');
-      button.disabled = state.moving || state.doorsOpen || state.mode === 'inspection' || !state.flags.testCompleted;
+      button.disabled = state.moving || state.doorsOpen || state.mode === 'inspection';
       button.addEventListener('click', () => travelTo(floor));
       els.floorButtons.appendChild(button);
     }
@@ -113,20 +113,33 @@
     els.doorBtn.textContent = state.doorsOpen ? '문 닫기' : '문 열기';
     els.doorBtn.disabled = state.moving;
     els.weightBtn.textContent = state.testWeight ? '20kg 분동 내리기' : '20kg 분동 올리기';
-    els.weightBtn.disabled = state.moving || !state.doorsOpen || state.flags.firstAlight;
+    els.weightBtn.disabled = state.moving || !state.doorsOpen;
     els.modeBadge.textContent = state.mode === 'normal' ? '정상 운전' : '점검 운전';
     els.doorBadge.textContent = state.doorsOpen ? '개문' : '폐문';
     els.normalMode.classList.toggle('selected', state.mode === 'normal');
     els.inspectionMode.classList.toggle('selected', state.mode === 'inspection');
     els.normalMode.disabled = state.moving || state.doorsOpen;
-    els.inspectionMode.disabled = state.moving || state.doorsOpen || !state.flags.secondAlight;
+    els.inspectionMode.disabled = state.moving || state.doorsOpen;
     els.inspectBtn.disabled = state.mode !== 'inspection' || state.doorsOpen || state.flags.inspected;
-    els.calibrate.disabled = !state.flags.inspected || !state.flags.finalBoard || state.doorsOpen || state.mode !== 'normal';
+    els.calibrate.disabled = state.doorsOpen || state.moving || state.mode !== 'normal' || state.testWeight;
     els.calibrate.classList.toggle('ready', !els.calibrate.disabled);
     els.hallCall.textContent = state.hallCall ? `${state.hallCall}층` : '없음';
+    els.isolate.disabled = state.entityOnboard || state.entityFloor === null || state.ending;
+    els.shutdown.disabled = state.moving || state.doorsOpen || state.ending;
     const [objective, progress] = objectiveState();
     els.objective.textContent = objective;
     els.progress.style.width = `${progress}%`;
+    const evidence = [
+      ['분동 선형 반응', state.flags.testCompleted],
+      ['54.2kg 승하차', state.flags.firstAlight],
+      ['접속부 점검', state.flags.inspected],
+      ['반복 이동 확인', state.flags.secondAlight]
+    ];
+    els.evidence.innerHTML = evidence.map(([label, found]) => `<span class="${found ? 'found' : ''}">${found ? '확인됨' : '미확인'} · ${label}</span>`).join('');
+    els.weightTrace.innerHTML = weightHistory.slice(-14).map((weight, index, values) => {
+      const height = Math.max(3, Math.min(100, weight / 80 * 100));
+      return `<i class="${index === values.length - 1 ? 'latest' : ''}" style="height:${height}%" title="${formatWeight(weight)}kg"></i>`;
+    }).join('');
     els.clock.textContent = clockText();
     renderFloorButtons();
     els.log.innerHTML = state.log.map(entry => `<div class="log-entry"><time>${entry.time}</time><span>${escapeHtml(entry.text)}</span></div>`).join('');
@@ -147,30 +160,62 @@
     simulatedMinutes += minutes;
   }
 
+  function showWeightChange(delta, label = '하중 변화') {
+    if (!delta) return;
+    const after = state.rawWeight();
+    const before = Math.round((after - delta) * 10) / 10;
+    const direction = delta > 0 ? 'up' : 'down';
+    const sign = delta > 0 ? '+' : '−';
+    weightHistory.push(after);
+    els.eventLabel.textContent = label;
+    els.eventDelta.textContent = `${sign}${formatWeight(Math.abs(delta))}kg`;
+    els.eventDetail.textContent = `센서 입력 ${formatWeight(before)} → ${formatWeight(after)}`;
+    els.eventAlert.className = `event-alert visible ${direction}`;
+    els.weightDelta.textContent = `${sign}${formatWeight(Math.abs(delta))}`;
+    els.weightDelta.className = `weight-delta show ${direction}`;
+    els.diagnostic.classList.remove('changed');
+    els.elevator.classList.remove('load-change-up', 'load-change-down');
+    void els.diagnostic.offsetWidth;
+    els.diagnostic.classList.add('changed');
+    els.elevator.classList.add(direction === 'up' ? 'load-change-up' : 'load-change-down');
+    setTimeout(() => {
+      els.weightDelta.className = 'weight-delta';
+      els.elevator.classList.remove('load-change-up', 'load-change-down');
+    }, 6000);
+  }
+
+  function hideWeightAlert() {
+    els.eventAlert.className = 'event-alert';
+  }
+
   function handleEvent(result) {
     if (!result.ok) { showToast(result.reason, true); return; }
     switch (result.event) {
       case 'weight-added':
-        tone(115, .18, .06, 'square'); setCaption('센서 입력값이 74.2kg으로 증가했다. 센서는 정확하다.'); advanceTime(4); break;
+        tone(115, .18, .06, 'square'); showWeightChange(result.delta, '점검 분동 적재'); setCaption('센서 입력값이 정확히 20.0kg 증가했다.'); advanceTime(4); break;
       case 'weight-removed':
-        tone(95, .16, .05, 'square'); setCaption('분동은 제거됐다. 54.2kg은 그대로 남았다.'); advanceTime(3); break;
+        tone(95, .16, .05, 'square'); showWeightChange(result.delta, '점검 분동 제거'); setCaption('20.0kg만 감소했다. 나머지 하중은 그대로다.'); advanceTime(3); break;
       case 'doors-opened':
         tone(520, .08, .025); tone(650, .12, .02, 'sine', .1); setCaption(`${state.floor}층. 복도에는 아무도 없다.`); advanceTime(2); break;
       case 'doors-closed':
-        tone(150, .14, .035, 'triangle'); setCaption('문이 닫혔다.'); break;
+        hideWeightAlert(); tone(150, .14, .035, 'triangle'); setCaption('문이 닫혔다.'); break;
       case 'first-alight':
+        showWeightChange(result.delta, '승객 하중 이탈');
         entityTransition(false);
         setCaption('바닥이 아주 조금 올라왔다. 12층 호출이 취소됐다.');
         advanceTime(8); break;
       case 'first-reboard':
+        showWeightChange(result.delta, '승객 하중 유입');
         entityTransition(true);
         setCaption('아무도 들어오지 않았다. 센서 입력값만 54.2kg 증가했다.');
         advanceTime(7); break;
       case 'second-alight':
+        showWeightChange(result.delta, '승객 하중 이탈');
         entityTransition(false);
         setCaption('11층. 하중은 다시 0.0kg이 됐다. 지금이라면 점검할 수 있다.');
         advanceTime(20); break;
       case 'final-board':
+        showWeightChange(result.delta, '승객 하중 유입');
         entityTransition(true);
         setCaption('최종 확인. 센서와 제어기는 정상이다.');
         advanceTime(13); break;
@@ -179,9 +224,14 @@
       case 'mode-normal':
         tone(600, .12, .02); setCaption('정상 운전으로 복귀했다.'); advanceTime(5); break;
       case 'inspection-complete':
-        runInspectionSequence(); return;
+        runInspectionSequence(false); return;
+      case 'inspection-with-load':
+        runInspectionSequence(true); return;
       case 'calibrated':
-        runEnding(); return;
+        runEnding(result.endingType, result.evidence); return;
+      case 'isolated':
+      case 'shutdown':
+        runEnding(result.endingType, result.evidence, result.floor); return;
       default: break;
     }
     render();
@@ -221,39 +271,86 @@
     render();
   }
 
-  function runInspectionSequence() {
+  function runInspectionSequence(withLoad) {
     setCaption('카 상부 접속부를 확인하는 중…');
     els.inspectBtn.disabled = true;
     tone(46, 2.4, .04, 'sawtooth');
     setTimeout(() => {
-      setCaption('로드셀, 접속부, 제어반 모두 정상이다. 기계적 결함은 없다.');
-      showToast('점검 완료: 결함 미발견');
+      if (withLoad) {
+        setCaption('접속부는 정상이다. 카 내부는 비어 있지만 작업자 하중 외 54.2kg이 함께 측정됐다.');
+        showToast('주의: 카 상부 추가 하중 54.2kg', true);
+        els.scenePanel.classList.add('shudder');
+        setTimeout(() => els.scenePanel.classList.remove('shudder'), 500);
+      } else {
+        setCaption('로드셀, 접속부, 제어반 모두 정상이다. 기계적 결함은 없다.');
+        showToast('점검 완료: 결함 미발견');
+      }
       advanceTime(58);
       render();
     }, 1900);
   }
 
-  async function runEnding() {
+  async function runEnding(type, evidence = 0, isolatedFloor = null) {
     render();
     tone(880, .08, .025); tone(880, .08, .025, 'sine', .13);
-    setCaption('무인 호출 소거 기능이 복구됐다.');
-    await wait(1200);
-    showToast('9층 카 호출 자동 취소');
-    await wait(1500);
+    await wait(900);
     els.play.classList.add('hidden');
     els.ending.classList.remove('hidden');
     tone(52, 2.8, .04, 'sine');
-    const lines = [
-      '무인 호출은 더 이상 유지되지 않았다.',
-      '06:03, 이사업체 직원이 승강기에 탔다.',
-      '센서 입력값은 작업자의 체중보다 54.2kg 높았다.',
-      '제어기는 그 차이를 계산하지 않았다.',
-      '직원이 지하 1층 버튼을 눌렀다.',
-      '승강기는 정상적으로 출발했다.'
-    ];
+    const endings = {
+      'hidden-load': {
+        title: '무부하', status: '정상', raw: '54.2kg', passenger: '0.0kg',
+        lines: [
+          evidence >= 2 ? '당신은 무엇을 기준값에서 제외했는지 알고 있었다.' : '안정적인 센서 편차로 작업 보고서를 작성했다.',
+          '무인 호출은 더 이상 유지되지 않았다.',
+          '06:03, 이사업체 직원이 승강기에 탔다.',
+          '센서 입력값은 작업자의 체중보다 54.2kg 높았다.',
+          '제어기는 그 차이를 계산하지 않았다.',
+          '직원이 지하 1층 버튼을 눌렀다.',
+          '승강기는 정상적으로 출발했다.'
+        ]
+      },
+      'true-zero': {
+        title: '0.0', status: '고장 미해결', raw: '0.0kg', passenger: '0.0kg',
+        lines: [
+          '실제로 비어 있는 상태를 무부하 기준으로 저장했다.',
+          '센서와 제어기는 정상이다.',
+          `${state.entityFloor || 8}층 승강장 호출은 계속 들어왔다.`,
+          '경비원이 직접 호출 버튼을 확인하러 올라갔다.',
+          '승강기는 그 층에서 54.2kg을 태웠다.'
+        ]
+      },
+      isolated: {
+        title: `${isolatedFloor || state.entityFloor}층`, status: '부분 운행', raw: '0.0kg', passenger: '0.0kg',
+        lines: [
+          `${isolatedFloor || state.entityFloor}층 승강장 호출을 서비스에서 제외했다.`,
+          '승강기는 더 이상 혼자 움직이지 않았다.',
+          '06:11, 이사업체 직원 한 명이 계단을 이용했다.',
+          `센서등은 ${isolatedFloor || state.entityFloor}층에서부터 차례로 켜졌다.`,
+          '호출 차단 상태에는 변화가 없었다.'
+        ]
+      },
+      shutdown: {
+        title: '운행 중지', status: '중지', raw: `${formatWeight(state.rawWeight())}kg`, passenger: `${formatWeight(state.passengerWeight())}kg`,
+        lines: [
+          '원인 불명의 잔류 하중으로 운행 중지를 보고했다.',
+          '이사업체가 도착했고 관리소장은 다른 기사를 불렀다.',
+          '08:24, 작업 완료 알림이 회사 단체방에 올라왔다.',
+          '조치 사항은 한 줄이었다.',
+          `무부하 기준 재설정: ${formatWeight(state.rawWeight())}kg.`
+        ]
+      }
+    };
+    const ending = endings[type] || endings['hidden-load'];
+    els.endingTitle.textContent = ending.title;
+    els.endingEyebrow.textContent = `06:03 · ${type === 'shutdown' ? '운행 중지 보고' : '작업 종료'}`;
+    els.endingRaw.textContent = ending.raw;
+    els.endingPassenger.textContent = ending.passenger;
+    els.endingStatus.textContent = ending.status;
+    const lines = ending.lines;
     for (const line of lines) {
       els.endingLine.textContent = line;
-      await wait(1700);
+      await wait(1450);
     }
   }
 
@@ -281,6 +378,8 @@
   els.inspectionMode.addEventListener('click', () => handleEvent(state.setMode('inspection')));
   els.inspectBtn.addEventListener('click', () => handleEvent(state.inspectConnector()));
   els.calibrate.addEventListener('click', () => handleEvent(state.calibrate()));
+  els.isolate.addEventListener('click', () => handleEvent(state.isolateHallCall()));
+  els.shutdown.addEventListener('click', () => handleEvent(state.shutDown()));
 
   render();
 })();

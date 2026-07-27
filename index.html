@@ -42,6 +42,11 @@
 
       <div class="workspace">
         <section class="scene-panel" aria-label="승강기 내부와 승강장">
+          <div id="event-alert" class="event-alert" aria-live="assertive">
+            <span id="event-label">하중 변화</span>
+            <strong id="event-delta">−54.2kg</strong>
+            <small id="event-detail">센서 입력 54.2 → 0.0</small>
+          </div>
           <div class="floor-indicator">
             <span id="direction">―</span>
             <b id="floor-display">6</b>
@@ -84,7 +89,7 @@
             <div class="card-title"><span>LOAD DIAGNOSTIC</span><i id="sensor-led"></i></div>
             <div class="readout raw">
               <span>센서 입력값</span>
-              <strong><b id="raw-weight">54.2</b><small>kg</small></strong>
+              <strong><em id="weight-delta" class="weight-delta"></em><b id="raw-weight">54.2</b><small>kg</small></strong>
             </div>
             <div class="readout">
               <span>무부하 기준값</span>
@@ -95,6 +100,7 @@
               <strong><b id="passenger-weight">54.2</b><small>kg</small></strong>
             </div>
             <div class="signal-row"><span>센서 신호</span><b>정상</b></div>
+            <div id="weight-trace" class="weight-trace" aria-label="최근 하중 변화"></div>
             <button id="calibrate-btn" class="danger" disabled>현재값을 무부하 기준으로 저장</button>
           </section>
 
@@ -103,6 +109,10 @@
             <div class="mode-switch">
               <button id="normal-mode" class="selected">정상 운전</button>
               <button id="inspection-mode">점검 운전</button>
+            </div>
+            <div class="decision-grid">
+              <button id="isolate-btn">해당 층 호출 차단</button>
+              <button id="shutdown-btn">운행 중지·결함 보고</button>
             </div>
             <p class="section-label">카 호출</p>
             <div id="floor-buttons" class="floor-buttons"></div>
@@ -113,8 +123,9 @@
           </section>
 
           <section class="objective card">
-            <div class="card-title"><span>현재 작업</span></div>
-            <p id="objective-text">20kg 분동으로 하중 센서의 선형 반응을 확인하십시오.</p>
+            <div class="card-title"><span>작업 지시 / 확보한 근거</span></div>
+            <p id="objective-text">무인 카 호출의 원인을 확인하고 오전 6시 전에 처리하십시오. 조사 순서는 자유입니다.</p>
+            <div id="evidence-list" class="evidence-list"></div>
             <div class="progress"><i id="progress-bar"></i></div>
           </section>
 
@@ -128,12 +139,12 @@
 
     <section id="ending-screen" class="ending-screen hidden">
       <div class="ending-copy">
-        <p class="eyebrow">06:03 · 정상 운행 복귀</p>
-        <h2>무부하</h2>
+        <p id="ending-eyebrow" class="eyebrow">06:03 · 작업 종료</p>
+        <h2 id="ending-title">무부하</h2>
         <div class="ending-readout">
-          <span>센서 입력값 <b>54.2kg</b></span>
-          <span>승객 하중값 <b>0.0kg</b></span>
-          <span>운행 상태 <b>정상</b></span>
+          <span>센서 입력값 <b id="ending-raw">54.2kg</b></span>
+          <span>승객 하중값 <b id="ending-passenger">0.0kg</b></span>
+          <span>운행 상태 <b id="ending-status">정상</b></span>
         </div>
         <p id="ending-line">무인 호출은 더 이상 유지되지 않았다.</p>
         <button id="restart-btn">처음부터</button>

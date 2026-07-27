@@ -1,6 +1,6 @@
 {
   "name": "mubuha-prototype",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "《무부하》 작업형 심리 공포게임 브라우저 수직 슬라이스",
   "scripts": {
